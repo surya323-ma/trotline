@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trotline - gesture command deck for a quadruped robot</title>
+<meta name="description" content="Drive a physics-simulated Unitree Go1 robot dog with your hand, keyboard or touch. MuJoCo on the server, MediaPipe and Three.js in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23F2B800'/%3E%3Cpath d='M7 22l4-9 4 6 3-8 4 11' fill='none' stroke='%2315202B' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+</script>
+</head>
+<body data-view="stage">
+
+<header class="bar">
+  <a class="brand" href="/" aria-label="Trotline home">
+    <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="7" fill="var(--hazard)"/><path d="M7 22l4-9 4 6 3-8 4 11" fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span>Trotline</span>
+  </a>
+  <div class="seg" role="radiogroup" aria-label="Input mode" id="modeSeg">
+    <button role="radio" data-mode="hand" aria-checked="true">Hand</button>
+    <button role="radio" data-mode="keys" aria-checked="false">Keys</button>
+    <button role="radio" data-mode="touch" aria-checked="false">Touch</button>
+  </div>
+  <div class="bar-right">
+    <span class="pill" id="netPill" data-s="off"><i></i><b id="netTxt">offline</b></span>
+    <button class="btn ghost" id="btnPause" title="Pause (P)">Pause</button>
+    <button class="btn ghost" id="btnReset" title="Reset robot (R)">Reset</button>
+    <button class="btn ghost" id="btnSettings" title="Settings">Settings</button>
+    <button class="btn estop" id="btnEstop" title="Emergency stop (Space)">E-stop</button>
+  </div>
+</header>
+
+<nav class="tabs" aria-label="Panels">
+  <button data-tab="stage" aria-selected="true">Stage</button>
+  <button data-tab="gestures">Hand</button>
+  <button data-tab="data">Data</button>
+</nav>
+
+<main class="deck">
+  <!-- Left: gesture vocabulary + camera -->
+  <aside class="rail left" id="paneGestures">
+    <section class="card cam">
+      <div class="cam-frame">
+        <canvas id="camCanvas" width="640" height="480"></canvas>
+        <video id="camVideo" playsinline muted hidden></video>
+        <div class="cam-msg" id="camMsg">Camera is off</div>
+        <span class="cam-tag" id="camTag">idle</span>
+      </div>
+      <div class="row">
+        <button class="btn solid" id="btnCam">Start camera</button>
+        <label class="chk"><input type="checkbox" id="optSkeleton" checked> Skeleton</label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Hand vocabulary</h2>
+      <p class="hint">Hold a sign until its ring fills. A filled card is the active command.</p>
+      <ul class="ladder" id="ladder"></ul>
+    </section>
+  </aside>
+
+  <!-- Centre: 3D stage -->
+  <section class="stage" id="paneStage">
+    <div id="viewport" aria-label="3D view of the Go1 robot"></div>
+    <div class="hud-top">
+      <div class="state">
+        <small>Robot</small>
+        <strong id="hudState">Connecting</strong>
+        <span id="hudDir">standing by</span>
+      </div>
+      <div class="mission" id="missionChip">
+        <small>Agility course</small>
+        <strong id="missionStep">Ready</strong>
+        <span id="missionTime">0.0 s</span>
+      </div>
+    </div>
+    <div class="hud-bottom">
+      <div class="seg small" id="camSeg" role="radiogroup" aria-label="Camera view">
+        <button role="radio" data-cam="follow" aria-checked="true">Follow</button>
+        <button role="radio" data-cam="chase" aria-checked="false">Chase</button>
+        <button role="radio" data-cam="top" aria-checked="false">Top</button>
+        <button role="radio" data-cam="free" aria-checked="false">Free</button>
+      </div>
+      <div class="cmd-chip" id="cmdChip" title="Command being sent">vx 0.00 · turn 0.00</div>
+    </div>
+    <div class="touchpad" id="touchpad" hidden>
+      <div class="stick" id="stick"><i id="stickKnob"></i></div>
+      <div class="tbtns">
+        <button class="btn solid" data-touch="sit">Sit</button>
+        <button class="btn solid" data-touch="jump">Jump</button>
+        <button class="btn ghost" data-touch="stop">Stop</button>
+      </div>
+    </div>
+    <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="ovTitle">
+      <div class="sheet">
+        <h1 id="ovTitle">Drive a robot dog<br>with your hand.</h1>
+        <p>A Unitree Go1 runs in a real physics engine on the server. Your browser tracks your hand and sends the command, nothing is recorded or uploaded.</p>
+        <div class="choices">
+          <button class="choice" data-start="hand"><b>Hand camera</b><span>Open palm to walk, fist to stop</span></button>
+          <button class="choice" data-start="keys"><b>Keyboard</b><span>W S A D, X sit, J jump</span></button>
+          <button class="choice" data-start="touch"><b>Touch pad</b><span>Joystick and buttons for phones</span></button>
+        </div>
+        <p class="fine" id="ovStatus">Loading robot model</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Right: data -->
+  <aside class="rail right" id="paneData">
+    <section class="card">
+      <h2>Telemetry</h2>
+      <div class="spark"><div><small>Forward speed</small><b id="tVx">0.00</b><u>m/s</u></div><canvas id="spVx"></canvas></div>
+      <div class="spark"><div><small>Body height</small><b id="tZ">0.27</b><u>m</u></div><canvas id="spZ"></canvas></div>
+      <div class="spark"><div><small>Tilt</small><b id="tTilt">0.0</b><u>deg</u></div><canvas id="spTilt"></canvas></div>
+      <div class="feet" aria-label="Foot contact">
+        <span data-foot="FL">FL</span><span data-foot="FR">FR</span>
+        <span data-foot="RL">RL</span><span data-foot="RR">RR</span>
+        <div class="jumpbox"><small>Jump</small><b id="tJump">Ready</b></div>
+      </div>
+      <details class="joints"><summary>Joint angles</summary><table id="jointTable"></table></details>
+    </section>
+
+    <section class="card">
+      <h2>Agility course</h2>
+      <ol class="steps" id="missionList"></ol>
+      <div class="row"><button class="btn solid" id="btnMission">Start course</button><span class="best" id="missionBest"></span></div>
+    </section>
+
+    <section class="card grow">
+      <div class="row between"><h2>Log</h2><button class="btn ghost sm" id="btnCsv">Export CSV</button></div>
+      <ul class="log" id="log"></ul>
+    </section>
+  </aside>
+</main>
+
+<dialog id="dlgSettings">
+  <form method="dialog">
+    <h2>Settings</h2>
+    <fieldset><legend>Terrain</legend>
+      <div class="seg small" data-env="terrain">
+        <button type="button" data-v="grip" aria-checked="true">Grip</button><button type="button" data-v="grass" aria-checked="false">Grass</button>
+        <button type="button" data-v="wet" aria-checked="false">Wet</button><button type="button" data-v="ice" aria-checked="false">Ice</button>
+      </div></fieldset>
+    <fieldset><legend>Gravity</legend>
+      <div class="seg small" data-env="gravity">
+        <button type="button" data-v="earth" aria-checked="true">Earth</button><button type="button" data-v="mars" aria-checked="false">Mars</button>
+        <button type="button" data-v="moon" aria-checked="false">Moon</button>
+      </div></fieldset>
+    <label class="field">Walking speed <input type="range" id="optSpeed" min="0.4" max="1" step="0.05" value="1"><output id="optSpeedOut">100%</output></label>
+    <label class="chk"><input type="checkbox" id="optSteer"> Steer with palm position (open palm, move hand left or right)</label>
+    <label class="chk"><input type="checkbox" id="optTrail" checked> Draw path trail</label>
+    <div class="row end"><button class="btn solid" value="close">Done</button></div>
+  </form>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

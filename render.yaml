@@ -1,0 +1,16 @@
+# Render Blueprint: New > Blueprint > pick this repo.
+services:
+  - type: web
+    name: trotline
+    runtime: docker
+    plan: starter          # free works for a demo, but 0.1 CPU gives a slow simulation
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: MAX_SESSIONS
+        value: "2"
+      - key: STATE_HZ
+        value: "30"
+      - key: IDLE_TIMEOUT_S
+        value: "240"

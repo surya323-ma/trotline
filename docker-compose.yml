@@ -1,0 +1,12 @@
+services:
+  trotline:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      MAX_SESSIONS: "4"
+      STATE_HZ: "30"
+      IDLE_TIMEOUT_S: "300"
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits: { cpus: "2.0", memory: 1g }

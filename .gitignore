@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.env
+node_modules/
+# downloaded at setup time by backend/scripts/fetch_model.py
+models/unitree_go1/
+frontend/vendor/
+frontend/models/

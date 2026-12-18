@@ -1,0 +1,7 @@
+{
+  "sim": { "scene": "unitree_go1/scene.xml", "control_hz": 100 },
+  "gait": { "frequency_hz": 2.6, "duty": 0.65, "body_height": 0.27, "swing_height": 0.08, "x_shift": -0.02 },
+  "limits": { "max_vx": 0.45, "max_vy": 0.25, "max_wz": 0.8, "accel": 0.9, "decel": 1.6 },
+  "jump": { "crouch_height": 0.19, "extend_height": 0.33, "tuck_height": 0.3, "cooldown_s": 3.0 },
+  "server": { "state_hz": 30, "cmd_timeout_s": 0.6, "max_sessions": 3, "idle_timeout_s": 300, "max_msgs_per_s": 80 }
+}
